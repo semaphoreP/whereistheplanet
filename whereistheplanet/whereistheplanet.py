@@ -80,8 +80,10 @@ def _orbit_parameters(planet_name, rand_orbits):
 def _propagate_orbits(planet_name, date_mjd, rand_orbits, tau_ref_epoch):
     """Propagate saved draws with the same reference frame for plots and predictions."""
     parameters = _orbit_parameters(planet_name, rand_orbits)
+    # Newer orbitize versions also return true anomaly; only RA, Dec and RV
+    # are used here. Slicing supports the legacy three-value return as well.
     rand_ras, rand_decs, rand_vzs = kepler.calc_orbit(
-        date_mjd, *parameters, tau_ref_epoch=tau_ref_epoch)
+        date_mjd, *parameters, tau_ref_epoch=tau_ref_epoch)[:3]
 
     if planet_name in multi_dict:
         planet_num, tot_planets = multi_dict[planet_name]
@@ -109,7 +111,7 @@ def _propagate_orbits(planet_name, date_mjd, rand_orbits, tau_ref_epoch):
             in_sma, in_ecc, in_inc, in_aop, in_pan, in_tau = rand_orbits[:, inner_orb_indices].T
 
             inner_rand_ras, inner_rand_decs, inner_rand_vzs = kepler.calc_orbit(date_mjd, in_sma, in_ecc, in_inc, in_aop, in_pan, in_tau, plx, inner_mtot,
-                                                          tau_ref_epoch=tau_ref_epoch)
+                                                          tau_ref_epoch=tau_ref_epoch)[:3]
 
             fraction = is_inner * mass_inner / inner_mtot
             rand_ras += fraction * inner_rand_ras

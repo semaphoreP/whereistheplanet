@@ -44,7 +44,7 @@ def assert_summary_matches_draws(answer):
     assert answer['prediction'][3][1] == pytest.approx(np.std(offsets), abs=1e-10)
 
 
-def test_full_circular_orbits_and_markers_use_each_draws_period(monkeypatch):
+def test_full_circular_orbits_and_markers_use_each_draws_period(monkeypatch, calc_orbit_outputs):
     post = np.zeros((3, 8))
     post[:, 0], post[:, 6], post[:, 7] = [1., 3., 7.], [10., 20., 30.], [.5, 1., 2.]
     post[:, 5] = [.2, .7, .99]
@@ -132,7 +132,7 @@ def test_orbit_dynamic_single_uses_trailing_component_masses(monkeypatch):
                                    [ra, dec], atol=1e-6, rtol=0)
 
 
-def test_orbit_tracks_and_markers_include_per_draw_inner_reflex(monkeypatch):
+def test_orbit_tracks_and_markers_include_per_draw_inner_reflex(monkeypatch, calc_orbit_outputs):
     # The requested companion is outer in draw 0, inner in draw 1. Its
     # stellar-relative motion must retain the draw-specific mass ordering.
     post = np.zeros((2, 16))
