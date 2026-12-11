@@ -1,11 +1,12 @@
 """A stellar inner companion must contribute to its own relative orbit mass."""
 import numpy as np
+import pytest
 from astropy import constants, units
 
 import whereistheplanet.whereistheplanet as witp
 
 
-def test_stellar_inner_reflex_matches_circular_two_body_solution(monkeypatch):
+def test_stellar_inner_reflex_matches_circular_two_body_solution(monkeypatch, calc_orbit_outputs):
     # Face-on circular orbits have an analytic sky projection, so this
     # regression does not reuse the application's Kepler solver. Vary the
     # inner mass across posterior rows to exercise sample-dependent masses.
@@ -55,3 +56,40 @@ def test_reflex_hierarchy_is_decided_per_posterior_draw(monkeypatch):
     actual = witp.print_prediction('_crossing_hierarchy', ref+elapsed, post, ref)
     np.testing.assert_allclose(actual[:3], [(np.median(x), np.std(x)) for x in
                                           (ra, dec, np.hypot(ra, dec))], atol=1e-6, rtol=0)
+
+
+@pytest.mark.parametrize('epochs', [58949., np.array([58949., 58950.])],
+                         ids=['scalar-epoch', 'vector-epochs'])
+@pytest.mark.parametrize('joint_fit', [False, True], ids=['single', 'inner-reflex'])
+def test_propagation_preserves_ra_dec_and_nonzero_rv(
+        monkeypatch, calc_orbit_outputs, epochs, joint_fit):
+    post = np.zeros((2, 16 if joint_fit else 8))
+    post[:, 0] = 1. if joint_fit else 12.
+    name = '_return_values'
+    if joint_fit:
+        post[:, 6], post[:, 12] = 12., 50.
+        post[:, 13], post[:, 14], post[:, 15] = [.5, 1.], .05, 1.
+        monkeypatch.setitem(witp.multi_dict, name, (1, 2))
+    else:
+        post[:, 6], post[:, 7] = 50., 1.
+
+    shape = (2,) if np.ndim(epochs) == 0 else (len(epochs), 2)
+    values = np.arange(np.prod(shape), dtype=float).reshape(shape)+1
+    primary = tuple(values+offset for offset in (0, 10, 20))
+    inner = tuple(values+offset for offset in (30, 40, 50))
+    calls = []
+
+    def calc_orbit(date_mjd, sma, *args, **kwargs):
+        calls.append(sma[0])
+        outputs = tuple(value.copy() for value in (primary if sma[0] == 12. else inner))
+        return outputs if calc_orbit_outputs == 3 else (*outputs, object())
+
+    monkeypatch.setattr(witp.kepler, 'calc_orbit', calc_orbit)
+    actual = witp._propagate_orbits(name, epochs, post, 58849.)
+    expected = tuple(outer+np.array([1/3, 1/2])*inside
+                     for outer, inside in zip(primary, inner)) if joint_fit else primary
+    assert len(actual) == 3
+    assert calls == ([12., 1.] if joint_fit else [12.])
+    for result, value in zip(actual, expected):
+        assert result.shape == shape
+        np.testing.assert_allclose(result, value)
